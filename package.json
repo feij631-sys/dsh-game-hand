@@ -1,0 +1,51 @@
+{
+  "name": "dsh-game-hand",
+  "version": "0.2.0",
+  "description": "让 DSH 里的 AI 能玩本机端游：截屏看画面、模拟键鼠（按键/点击/滚轮/拖拽）、窗口聚焦，并带反作弊安全闸（只对单机/离线游戏开放）。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "game",
+    "automation",
+    "windows",
+    "computer-use"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/feij631-sys/dsh-game-hand.git"
+  },
+  "homepage": "https://github.com/feij631-sys/dsh-game-hand#readme",
+  "bugs": {
+    "url": "https://github.com/feij631-sys/dsh-game-hand/issues"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.4",
+    "@deepseek-ai/schemastery": "~3.18.5"
+  }
+}
