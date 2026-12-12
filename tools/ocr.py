@@ -23,9 +23,9 @@ TMP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_ocr.png")
 
 def _ocr(img, psm="6", whitelist="0123456789"):
     img = img.convert("L")
-    img = img.resize((img.width * 3, img.height * 3), Image.LANCZOS)
+    img = img.resize((img.width * 4, img.height * 4), Image.LANCZOS)
     img = ImageOps.autocontrast(img)
-    img = img.point(lambda p: 255 if p > 150 else 0)
+    img = img.point(lambda p: 255 if p > 140 else 0)
     img.save(TMP)
     cmd = [TESS, TMP, "stdout", "-l", "eng", "--psm", psm]
     if whitelist:
@@ -41,7 +41,7 @@ def read(path):
               "femme_max": None, "you_max": None, "raw": {}}
 
     # ① TURN 数字：右侧偏上那块
-    turn_box = (int(W * 0.66), int(H * 0.28), int(W * 0.86), int(H * 0.37))
+    turn_box = (int(W * 0.775), int(H * 0.285), int(W * 0.900), int(H * 0.335))
     turn_txt = _ocr(im.crop(turn_box), "7")
     result["raw"]["turn"] = turn_txt
     m = re.search(r"\d+", turn_txt)
@@ -49,9 +49,9 @@ def read(path):
         result["turn"] = int(m.group())
 
     # ② 双方醉度：右侧面板，FEMME / YOU 两列分开读（合起来读会把数字粘成一串）
-    x0, x1 = int(W * 0.655), int(W * 0.815)
+    x0, x1 = int(W * 0.672), int(W * 0.796)
     mid = (x0 + x1) // 2
-    top, bottom = int(H * 0.335), int(H * 0.565)
+    top, bottom = int(H * 0.435), int(H * 0.600)
     cols = {"femme": (x0, mid), "you": (mid + 4, x1)}
     for key, (cx0, cx1) in cols.items():
         txt = _ocr(im.crop((cx0, top, cx1, bottom)), "6")
@@ -72,4 +72,6 @@ if __name__ == "__main__":
         print(json.dumps({"ok": False, "error": "usage: ocr.py <shot.png>"}, ensure_ascii=False))
         sys.exit(2)
     print(json.dumps(read(sys.argv[1]), ensure_ascii=False))
+
+
 
