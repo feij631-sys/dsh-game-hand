@@ -16,10 +16,13 @@
 import { join } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { detectAntiCheat, refusalForInput } from './lib/guard.js'
+import { toVk } from './lib/keys.js'
+import { runSteps } from './lib/runner.js'
 import {
   captureScreen,
   dragMouse,
   focusWindow,
+  foregroundRect,
   listWindows,
   moveMouse,
   mouseWheel,
@@ -28,23 +31,6 @@ import {
 
 /** Tools this plugin needs. */
 export const inject = ['tools']
-
-/** Key name → Windows virtual-key code. */
-const VK = {
-  enter: 0x0D, esc: 0x1B, space: 0x20, tab: 0x09, backspace: 0x08,
-  up: 0x26, down: 0x28, left: 0x25, right: 0x27,
-  shift: 0x10, ctrl: 0x11, alt: 0x12,
-  home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22, insert: 0x2D, delete: 0x2E,
-  capslock: 0x14,
-  w: 0x57, a: 0x41, s: 0x53, d: 0x44, e: 0x45, q: 0x51, r: 0x52,
-  f: 0x46, g: 0x47, h: 0x48, i: 0x49, j: 0x4A, k: 0x4B, l: 0x4C,
-  m: 0x4D, n: 0x4E, o: 0x4F, p: 0x50, t: 0x54, u: 0x55, v: 0x56,
-  x: 0x58, y: 0x59, z: 0x5A, c: 0x43, b: 0x42,
-  '1': 0x31, '2': 0x32, '3': 0x33, '4': 0x34, '5': 0x35,
-  '6': 0x36, '7': 0x37, '8': 0x38, '9': 0x39, '0': 0x30,
-  f1: 0x70, f2: 0x71, f3: 0x72, f4: 0x73, f5: 0x74,
-  f6: 0x75, f7: 0x76, f8: 0x77, f9: 0x78, f10: 0x79, f11: 0x7A, f12: 0x7B,
-}
 
 /** Canonical text result shape. */
 function textOutput() {
@@ -59,19 +45,6 @@ function textOutput() {
 }
 
 /**
- * Resolve a key name to a virtual-key code.
- * @param {string} name - key name or a `0x41` style code.
- * @returns {number | null} vk code.
- */
-function toVk(name) {
-  const key = String(name ?? '').trim().toLowerCase()
-  if (key in VK) return VK[key]
-  if (/^0x[0-9a-f]+$/.test(key)) return Number(key)
-  if (/^\d+$/.test(key)) return Number(key)
-  return null
-}
-
-/**
  * Register the game tools.
  * @param {object} ctx - plugin context.
  * @returns {void}
@@ -81,6 +54,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.tools.register(inputTool()))
   ctx.effect(() => ctx.tools.register(windowTool()))
   ctx.effect(() => ctx.tools.register(guardTool()))
+  ctx.effect(() => ctx.tools.register(runTool()))
 }
 
 /**
@@ -93,6 +67,7 @@ function lookTool() {
     description: '截一张当前屏幕（用于「看」游戏画面）。返回图片路径与分辨率；随后自己读这张图判断该怎么操作。',
     parameters: {
       note: { type: 'string', description: '备注（可选），会写进返回里方便记。' },
+      window: { type: 'boolean', description: '只截当前前台窗口（默认截整块屏幕）。只截游戏窗口更省事、也更少照到桌面别的东西。' },
     },
     output: {
       schema: {
@@ -115,13 +90,16 @@ function lookTool() {
     async execute(args, exec) {
       const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
       const file = join(process.cwd(), 'game-shots', `shot-${stamp}.png`)
-      const info = await captureScreen({ outFile: file, signal: exec?.signal })
+      let rect = null
+      if (args?.window) rect = await foregroundRect(exec?.signal)
+      const info = await captureScreen({ outFile: file, rect: rect ?? undefined, signal: exec?.signal })
       const guard = await detectAntiCheat(exec?.signal)
       const warn = guard.blocked
         ? `\n⚠️ 检测到反作弊：${guard.hits.join('、')} —— 可以看，但不能按键。`
         : ''
+      const where = rect ? `（只截前台窗口 ${rect.w}×${rect.h} @ ${rect.x},${rect.y}）` : ''
       return {
-        text: `截屏完成 ${info.width}×${info.height}\n${info.path}${args?.note ? `\n备注：${args.note}` : ''}${warn}`,
+        text: `截屏完成 ${info.width}×${info.height}${where}\n${info.path}${args?.note ? `\n备注：${args.note}` : ''}${warn}`,
         image: info.path,
         width: info.width,
         height: info.height,
@@ -229,8 +207,8 @@ function windowTool() {
         if (!wins.length) return { text: '没找到有标题的窗口。' }
         const lines = wins
           .sort((a, b) => a.pid - b.pid)
-          .map(w => `${w.pid}\t${w.process}\t${w.title}`)
-        return { text: `窗口（pid / 进程 / 标题）：\n${lines.join('\n')}` }
+          .map(w => `${w.pid}\t${w.process}\t${w.x},${w.y} ${w.w}×${w.h}\t${w.title}`)
+        return { text: `窗口（pid / 进程 / 位置+大小 / 标题）：\n${lines.join('\n')}` }
       }
       if (action === 'focus') {
         let target = Number(args?.pid)
@@ -246,6 +224,39 @@ function windowTool() {
         return { text: ok ? `已把 pid ${target} 的窗口切到前台。` : `尝试切换 pid ${target} 失败（可能没有可见窗口）。` }
       }
       return { text: `不认识的动作：${action}` }
+    },
+  })
+}
+
+/**
+ * `game_run`: run a small scripted sequence (the basic frame).
+ * @returns {object} tool definition.
+ */
+function runTool() {
+  return defineTool({
+    name: 'game_run',
+    description: '按顺序跑一小段固定操作（等待 / 按键 / 鼠标 / 滚轮 / 拖拽 / 截图），用来「先走一遍」验证游戏能不能被操作。这是基础框架：它只按剧本走，不会自动判断画面。反作弊在跑时整段拒绝。',
+    parameters: {
+      steps: {
+        type: 'array',
+        required: true,
+        items: { type: 'object', additionalProperties: true },
+        description: '步骤列表，每步一个对象：{do:"wait",ms} / {do:"key",key,holdMs,modifiers} / {do:"move"|"click",x,y,button} / {do:"wheel",delta} / {do:"drag",x1,y1,x2,y2} / {do:"shot",label,window} / {do:"focus",title}',
+      },
+      window: { type: 'string', description: '开始前先把标题包含这个词的窗口切到前台（可选）。' },
+      note: { type: 'string', description: '备注（可选）。' },
+    },
+    output: textOutput(),
+    timeoutMs: 240000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      const res = await runSteps({
+        steps: args?.steps,
+        window: args?.window,
+        signal: exec?.signal,
+      })
+      const head = args?.note ? `备注：${args.note}\n` : ''
+      return { text: head + res.text }
     },
   })
 }

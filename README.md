@@ -11,10 +11,11 @@
 
 | 工具 | 作用 |
 | --- | --- |
-| `game_look` | 截一张当前屏幕，返回图片路径和分辨率 |
+| `game_look` | 截一张当前屏幕（可选只截前台窗口），返回图片路径和分辨率 |
 | `game_input` | 按键（可长按、可带 Shift/Ctrl）、鼠标移动/左键/右键、滚轮、拖拽 |
-| `game_window` | 列出有标题的窗口，把游戏窗口切到前台 |
+| `game_window` | 列出有标题的窗口（带位置/大小），把游戏窗口切到前台 |
 | `game_guard` | 检查有没有反作弊/联机保护进程在跑 |
+| `game_run` | 按剧本跑一小段（等待/按键/鼠标/截图）——「先走一遍」的基础框架 |
 
 一次典型循环：
 
@@ -61,10 +62,13 @@ game_window { "action": "list" }
 game_window { "action": "focus", "title": "Minecraft" }
 ```
 
+`list` 会给出每个窗口的位置和大小（`x,y 宽×高`），鼠标坐标可以按这个算。
+
 ### 2. 看画面
 
 ```text
 game_look {}
+game_look { "window": true }   // 只截当前前台窗口
 ```
 
 返回里带图片路径，模型会自己读图判断。
@@ -94,6 +98,31 @@ game_guard {}
 
 有反作弊时它会告诉你命中了哪些进程，`game_input` 会拒绝执行。
 
+### 6. 跑一小段（基础框架）
+
+先不追求「自己会玩」，只验证「看 → 按 → 再看」这条链路通不通：
+
+```text
+game_run {
+  window: "记事本",
+  steps: [
+    { do: "wait", ms: 300 },
+    { do: "key", key: "a" },
+    { do: "shot", label: "after-a" }
+  ]
+}
+```
+
+它按顺序执行、逐步报告结果，出问题就停在出错那一步（不闷头连跑）。
+切窗口后会**核对前台真的是它**，每一步输入前再核一次；焦点跑了就一步都不按。
+另有步数（≤60）和总时长（≤180 秒）上限。
+
+不用重启 DSH 的命令行入口（同一个 runner）：
+
+```bash
+node tools/play.mjs --steps plan.json
+```
+
 ## 权限与隐私
 
 - 截屏：会读取当前屏幕画面（可能包含桌面上的其他窗口）。截图默认落在
@@ -105,9 +134,12 @@ game_guard {}
 ## 工作原理
 
 ```text
-index.js        工具注册（game_look / game_input / game_window / game_guard）
-lib/native.js   PowerShell + .NET：CopyFromScreen 截屏、SendInput 注入、AppActivate 聚焦
+index.js        工具注册（game_look / game_input / game_window / game_guard / game_run）
+lib/native.js   PowerShell + .NET：CopyFromScreen 截屏、SendInput 注入、AppActivate 聚焦、窗口坐标
 lib/guard.js    tasklist 进程名精确匹配反作弊
+lib/keys.js     键名 → 虚拟键码（工具和 runner 共用）
+lib/runner.js   按剧本跑一小段步骤（基础框架）
+tools/play.mjs  命令行入口：node tools/play.mjs --steps plan.json
 ```
 
 没有第三方二进制，没有驱动，不注入游戏进程。
@@ -130,6 +162,23 @@ node --check lib/native.js
 ```
 
 改完在 DSH 插件管理里重新加载，或重启 DSH。
+
+### 自检（装完先跑这个）
+
+```bash
+node tools/selftest.mjs                         # 7 项基础能力
+node tools/selftest.mjs --window "窗口标题里的字"  # 再加 2 项：截单窗口 + 切前台
+```
+
+它会逐项打印 `PASS/FAIL`：窗口枚举、前台窗口几何、全屏截屏、单窗口截屏、
+窗口聚焦、鼠标移动、滚轮、按键注入、反作弊扫描。全部是**无副作用**的调用
+（不点 UI、不往游戏里按键），失败项会带原因。
+
+参考结果（Windows 11 / Node 24 / 单机游戏窗口化 1742×1166）：
+
+```
+== 9/9 通过 ==
+```
 
 ## License
 
