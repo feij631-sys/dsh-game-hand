@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    name: 语法与打包检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 语法检查
+        run: |
+          for f in index.js lib/native.js lib/guard.js lib/runner.js lib/keys.js tools/play.mjs tools/selftest.mjs; do
+            echo "checking $f"
+            node --check "$f"
+          done
+
+      - name: 打包检查（确认 files 白名单里没有漏）
+        run: npm pack --dry-run
