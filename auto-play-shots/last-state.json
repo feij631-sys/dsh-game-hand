@@ -1,0 +1,22 @@
+{
+  "state": {
+    "phase": "unknown",
+    "turn": null,
+    "you": null,
+    "femme": null,
+    "raw": ""
+  },
+  "log": [
+    {
+      "step": 1,
+      "phase": "unknown",
+      "turn": null,
+      "you": null,
+      "femme": null,
+      "action": {
+        "stop": "UNKNOWN_PHASE",
+        "why": "认不出界面，停下来留证据"
+      }
+    }
+  ]
+}
