@@ -48,23 +48,53 @@ def read(path):
     if m:
         result["turn"] = int(m.group())
 
-    # ② 双方醉度：右侧面板，FEMME / YOU 两列分开读（合起来读会把数字粘成一串）
-    x0, x1 = int(W * 0.672), int(W * 0.796)
-    mid = (x0 + x1) // 2
-    top, bottom = int(H * 0.435), int(H * 0.600)
-    cols = {"femme": (x0, mid), "you": (mid + 4, x1)}
-    for key, (cx0, cx1) in cols.items():
-        txt = _ocr(im.crop((cx0, top, cx1, bottom)), "6")
-        result["raw"][key] = txt
-        nums = [int(v) for v in re.findall(r"\d+", txt)]
-        if len(nums) >= 2:
-            result[key], result[key + "_max"] = nums[0], nums[1]
-        elif len(nums) == 1:
-            result[key] = nums[0]
+    # ② 双方醉度：记分板在不同场景会上下飘，所以在候选偏移里**自己找位置**
+    #    评分规则：两列都要读出 2 个数字、当前值 ≤ 上限、上限像个上限（≥10）
+    best = None
+    for dy in (0.0, -0.04, -0.08, -0.12, -0.16, -0.20, -0.24, 0.04, 0.08):
+        cand = _read_panel(im, W, H, dy)
+        if cand is None:
+            continue
+        score = cand.pop("_score")
+        if best is None or score > best["_score"]:
+            best = dict(cand, _score=score)
+        if score >= 3:          # 已经确认是记分板，不用再扫
+            break
+    if best:
+        best.pop("_score", None)
+        result.update({k: best[k] for k in ("femme", "you", "femme_max", "you_max")})
+        result["raw"].update(best["raw"])
 
     if all(result[k] is None for k in ("turn", "femme", "you")):
         result["ok"] = False
     return result
+
+
+def _read_panel(im, W, H, dy):
+    """按给定上下偏移读一次记分板；读不成样子就返回 None。"""
+    x0, x1 = int(W * 0.672), int(W * 0.796)
+    mid = (x0 + x1) // 2
+    top = int(H * (0.435 + dy))
+    bottom = int(H * (0.600 + dy))
+    if top < 0 or bottom > H:
+        return None
+    out = {"femme": None, "you": None, "femme_max": None, "you_max": None, "raw": {}}
+    score = 0
+    for key, (cx0, cx1) in {"femme": (x0, mid), "you": (mid + 4, x1)}.items():
+        txt = _ocr(im.crop((cx0, top, cx1, bottom)), "6")
+        out["raw"][key] = txt
+        nums = [int(v) for v in re.findall(r"\d+", txt)]
+        if len(nums) >= 2:
+            cur, mx = nums[0], nums[1]
+            out[key], out[key + "_max"] = cur, mx
+            if 0 <= cur <= mx and mx >= 10:
+                score += 1
+        elif len(nums) == 1:
+            out[key] = nums[0]
+    if out["femme"] is None or out["you"] is None:
+        return None
+    out["_score"] = score
+    return out
 
 
 if __name__ == "__main__":
@@ -72,6 +102,7 @@ if __name__ == "__main__":
         print(json.dumps({"ok": False, "error": "usage: ocr.py <shot.png>"}, ensure_ascii=False))
         sys.exit(2)
     print(json.dumps(read(sys.argv[1]), ensure_ascii=False))
+
 
 
 
