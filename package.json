@@ -1,6 +1,6 @@
 {
   "name": "dsh-game-hand",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "让 DSH 里的 AI 能玩本机端游：截屏看画面、模拟键鼠（按键/点击/滚轮/拖拽）、窗口聚焦，并带反作弊安全闸（只对单机/离线游戏开放）。",
   "type": "module",
   "main": "index.js",

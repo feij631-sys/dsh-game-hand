@@ -19,6 +19,7 @@ import { detectAntiCheat, refusalForInput } from './lib/guard.js'
 import { toVk } from './lib/keys.js'
 import { runSteps } from './lib/runner.js'
 import { registerControlRoute } from './lib/control-route.js'
+import { status as frameStatus } from './lib/frame.js'
 import {
   captureScreen,
   dragMouse,
@@ -147,6 +148,9 @@ function inputTool() {
     async execute(args, exec) {
       const refusal = await refusalForInput(exec?.signal)
       if (refusal) return { text: refusal }
+      if (!frameStatus().running) {
+        return { text: '没在接管状态：先在输入框工具条点「让大肥鱼接管你的电脑」，蓝框亮起后才动手。' }
+      }
 
       const action = String(args?.action ?? '')
       if (action === 'key') {
@@ -252,6 +256,9 @@ function runTool() {
     timeoutMs: 240000,
     isConcurrencySafe: () => false,
     async execute(args, exec) {
+      if (!frameStatus().running) {
+        return { text: '没在接管状态：先在输入框工具条点「让大肥鱼接管你的电脑」，蓝框亮起后才动手。' }
+      }
       const res = await runSteps({
         steps: args?.steps,
         window: args?.window,
