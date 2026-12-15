@@ -18,6 +18,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { detectAntiCheat, refusalForInput } from './lib/guard.js'
 import { toVk } from './lib/keys.js'
 import { runSteps } from './lib/runner.js'
+import { registerControlRoute } from './lib/control-route.js'
 import {
   captureScreen,
   dragMouse,
@@ -30,7 +31,7 @@ import {
 } from './lib/native.js'
 
 /** Tools this plugin needs. */
-export const inject = ['tools']
+export const inject = ['tools', 'webServer']
 
 /** Canonical text result shape. */
 function textOutput() {
@@ -55,6 +56,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.tools.register(windowTool()))
   ctx.effect(() => ctx.tools.register(guardTool()))
   ctx.effect(() => ctx.tools.register(runTool()))
+  registerControlRoute(ctx)
 }
 
 /**
