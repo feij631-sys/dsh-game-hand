@@ -78,7 +78,9 @@ export function parseState(nums, text = '') {
   const femme = Number.isFinite(n.femme) ? n.femme : null
 
   let phase = PHASES.UNKNOWN
-  if (/对决/.test(text)) phase = PHASES.CARD
+  // 模板匹配（ocr.py 的 phase）：最可靠，优先用
+  if (n.phase === 'turn' || n.phase === 'card' || n.phase === 'cup') phase = PHASES[n.phase.toUpperCase()]
+  else if (/对决/.test(text)) phase = PHASES.CARD
   else if (/就是它了|更改/.test(text)) phase = PHASES.TURN
   else if (/选吧|查看状态/.test(text)) phase = PHASES.CUP
   else if (turn !== null) phase = PHASES.TURN   // TURN 数字只在选酒界面出现
@@ -127,7 +129,7 @@ export async function runAutoPlay() {
     for (let step = 1; step <= MAX_STEPS; step++) {
       const shot = join(SHOT_DIR, `step-${String(step).padStart(2, '0')}.png`)
       const { meta, nums, ocrError } = await readScreen({ outFile: shot })
-      const state = parseState(nums)
+      const state = parseState(nums, nums?.text ?? '')
       const action = decide(state, geo)
       log.push({ step, phase: state.phase, turn: state.turn, you: state.you, femme: state.femme, action, ocrError })
       console.log(

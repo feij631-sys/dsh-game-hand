@@ -1,4 +1,4 @@
-﻿"""
+"""
 把游戏画面里的关键数字读出来（给 auto-play.mjs 用）。
 
 用法：
@@ -19,6 +19,8 @@ from PIL import Image, ImageOps
 
 TESS = os.environ.get("TESSERACT", r"C:\Program Files\Tesseract-OCR\tesseract.exe")
 TMP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_ocr.png")
+TMP2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_ocr_text.png")
+TESSDATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tessdata")
 
 
 def _ocr(img, psm="6", whitelist="0123456789"):
@@ -32,6 +34,67 @@ def _ocr(img, psm="6", whitelist="0123456789"):
         cmd += ["-c", f"tessedit_char_whitelist={whitelist}"]
     out = subprocess.run(cmd, capture_output=True, text=True)
     return out.stdout.strip()
+
+
+def _ocr_cn(img, psm="6"):
+    """读中文界面字（对决 / 选吧 / 就是它了 …）。中文包在插件目录 tessdata/ 下。"""
+    img = img.convert("L")
+    img = img.resize((img.width * 2, img.height * 2), Image.LANCZOS)
+    img = ImageOps.autocontrast(img)
+    img.save(TMP2)
+    cmd = [TESS, TMP2, "stdout", "-l", "chi_sim+eng", "--psm", psm,
+           "--tessdata-dir", TESSDATA]
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def read_phase_text(path):
+    """在几个固定区域读界面字，用来判断现在是哪个阶段。"""
+    im = Image.open(path)
+    W, H = im.size
+    parts = []
+    regions = [
+        (0.72, 0.60, 1.00, 0.95),   # 右下：对决 / 就是它了 / 更改
+        (0.20, 0.78, 0.78, 0.98),   # 底部中间：选吧 / 提示
+        (0.72, 0.10, 1.00, 0.40),   # 右上：TURN / 等级 / 轮
+    ]
+    for (x0, y0, x1, y1) in regions:
+        crop = im.crop((int(W * x0), int(H * y0), int(W * x1), int(H * y1)))
+        T = _ocr_cn(crop)
+        if T:
+            parts.append(T.replace("\n", ""))
+    return " ".join(parts)
+
+
+TPL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+TPL_BOXES = {
+    "turn": (640, 405, 820, 460),      # 「就是它了」按钮
+    "card": (640, 405, 820, 460),      # 「对决」按钮
+    "cup": (300, 440, 530, 500),       # 「选吧」按钮
+}
+
+
+def detect_phase(path):
+    """模板匹配：把截图缩到 820x550，在各按钮位置和模板比平均差，最小的就是当前阶段。"""
+    import numpy as np
+    im = Image.open(path).convert("RGB").resize((820, 550), Image.LANCZOS)
+    arr = np.asarray(im, dtype=np.int16)
+    scores = {}
+    for name, box in TPL_BOXES.items():
+        tpl_path = os.path.join(TPL_DIR, "btn_%s.png" % ("confirm" if name == "turn" else ("duel" if name == "card" else "xuanba")))
+        if not os.path.exists(tpl_path):
+            continue
+        tpl = np.asarray(Image.open(tpl_path).convert("RGB"), dtype=np.int16)
+        x0, y0, x1, y1 = box
+        crop = arr[y0:y1, x0:x1]
+        h = min(crop.shape[0], tpl.shape[0]); w = min(crop.shape[1], tpl.shape[1])
+        if h <= 0 or w <= 0:
+            continue
+        scores[name] = float(np.abs(crop[:h, :w] - tpl[:h, :w]).mean())
+    if not scores:
+        return None, scores
+    best = min(scores, key=scores.get)
+    return best, scores
 
 
 def read(path):
@@ -67,6 +130,18 @@ def read(path):
 
     if all(result[k] is None for k in ("turn", "femme", "you")):
         result["ok"] = False
+    try:
+        result["text"] = read_phase_text(path)
+    except Exception as e:
+        result["text"] = ""
+        result["raw"]["text_error"] = str(e)
+    try:
+        phase, scores = detect_phase(path)
+        result["phase"] = phase
+        result["phase_scores"] = {k: round(v, 1) for k, v in scores.items()}
+    except Exception as e:
+        result["phase"] = None
+        result["raw"]["phase_error"] = str(e)
     return result
 
 
@@ -102,7 +177,5 @@ if __name__ == "__main__":
         print(json.dumps({"ok": False, "error": "usage: ocr.py <shot.png>"}, ensure_ascii=False))
         sys.exit(2)
     print(json.dumps(read(sys.argv[1]), ensure_ascii=False))
-
-
 
 
