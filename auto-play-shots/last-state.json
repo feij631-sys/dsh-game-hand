@@ -3,9 +3,9 @@
     {
       "step": 1,
       "phase": "cup",
-      "turn": 2,
-      "you": 15,
-      "femme": 9,
+      "turn": null,
+      "you": null,
+      "femme": null,
       "action": {
         "click": {
           "x": 864,
@@ -18,9 +18,9 @@
     {
       "step": 2,
       "phase": "cup",
-      "turn": 2,
-      "you": 4,
-      "femme": 9,
+      "turn": null,
+      "you": null,
+      "femme": null,
       "action": {
         "click": {
           "x": 864,
@@ -33,9 +33,9 @@
     {
       "step": 3,
       "phase": "cup",
-      "turn": 2,
-      "you": 7,
-      "femme": 7,
+      "turn": 7,
+      "you": null,
+      "femme": null,
       "action": {
         "click": {
           "x": 864,
@@ -48,9 +48,9 @@
     {
       "step": 4,
       "phase": "cup",
-      "turn": 2,
-      "you": 4,
-      "femme": 9,
+      "turn": null,
+      "you": null,
+      "femme": null,
       "action": {
         "click": {
           "x": 864,
@@ -63,24 +63,9 @@
     {
       "step": 5,
       "phase": "cup",
-      "turn": 2,
-      "you": 15,
-      "femme": 9,
-      "action": {
-        "click": {
-          "x": 864,
-          "y": 757
-        },
-        "why": "点中间那杯"
-      },
-      "ocrError": null
-    },
-    {
-      "step": 6,
-      "phase": "cup",
-      "turn": 2,
-      "you": 15,
-      "femme": 9,
+      "turn": null,
+      "you": null,
+      "femme": null,
       "action": {
         "click": {
           "x": 864,

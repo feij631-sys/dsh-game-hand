@@ -160,15 +160,6 @@ export async function runAutoPlay() {
         await input.move(px, py)
         await new Promise((r) => setTimeout(r, 260)) // 先悬停：游戏要「看到鼠标在按钮上」才认点击
         await input.click(px, py)
-        if (state.phase === PHASES.CUP) {
-          // 选完杯还要点「选吧」确认（光点杯子只是选中）
-          await new Promise((r) => setTimeout(r, 300))
-          const bx = Math.round(geo.xuanba.x * K)
-          const by = Math.round(geo.xuanba.y * K)
-          await input.move(bx, by)
-          await new Promise((r) => setTimeout(r, 260))
-          await input.click(bx, by)
-        }
         await new Promise((r) => setTimeout(r, 1200))
       } else {
         await new Promise((r) => setTimeout(r, 200))

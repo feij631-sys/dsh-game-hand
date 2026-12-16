@@ -67,11 +67,13 @@ def read_phase_text(path):
 
 
 TPL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
-TPL_BOXES = {
-    "turn": (650, 370, 820, 420),      # 「就是它了」按钮（全屏 2160x1440 缩到 820x550 后的位置）
-    "card": (640, 405, 820, 460),      # 「对决」按钮（模板还缺，等牌局面真机图）
-    "cup": (260, 435, 560, 475),       # 「选吧」按钮
-}
+# 一个阶段可以有多套模板（TURN 1 / TURN 2 的按钮位置就不一样），取误差最小的那套。
+TPL_SPECS = [
+    ("turn", "btn_confirm.png", (650, 370, 820, 420)),   # TURN 1 的「就是它了」
+    ("turn", "turn2.png", (660, 395, 820, 450)),         # TURN 2 的「就是它了」
+    ("cup", "btn_xuanba.png", (260, 435, 560, 475)),     # 「选吧」
+    ("card", "btn_duel.png", (640, 400, 820, 460)),      # 「对决」（模板待补）
+]
 
 
 def detect_phase(path):
@@ -80,8 +82,9 @@ def detect_phase(path):
     im = Image.open(path).convert("RGB").resize((820, 550), Image.LANCZOS)
     arr = np.asarray(im, dtype=np.int16)
     scores = {}
-    for name, box in TPL_BOXES.items():
-        tpl_path = os.path.join(TPL_DIR, "btn_%s.png" % ("confirm" if name == "turn" else ("duel" if name == "card" else "xuanba")))
+    best_phase, best_score = None, None
+    for phase, fname, box in TPL_SPECS:
+        tpl_path = os.path.join(TPL_DIR, fname)
         if not os.path.exists(tpl_path):
             continue
         tpl = np.asarray(Image.open(tpl_path).convert("RGB"), dtype=np.int16)
@@ -90,11 +93,13 @@ def detect_phase(path):
         h = min(crop.shape[0], tpl.shape[0]); w = min(crop.shape[1], tpl.shape[1])
         if h <= 0 or w <= 0:
             continue
-        scores[name] = float(np.abs(crop[:h, :w] - tpl[:h, :w]).mean())
+        sc = float(np.abs(crop[:h, :w] - tpl[:h, :w]).mean())
+        scores[fname] = round(sc, 1)
+        if best_score is None or sc < best_score:
+            best_score, best_phase = sc, phase
     if not scores:
         return None, scores
-    best = min(scores, key=scores.get)
-    return best, scores
+    return best_phase, scores
 
 
 def read(path):
