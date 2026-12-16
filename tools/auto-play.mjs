@@ -113,11 +113,25 @@ export async function runAutoPlay() {
   }
   await focusWindow({ pid: target.pid })
 
+  // listWindows 给的是逻辑像素；截图（DPI 感知后）和 SetCursorPos 是物理像素。
+  // 用「截图宽 ÷ 逻辑屏宽」求缩放（125% 屏 = 1.25）。先截一张探针图拿宽度。
+  await mkdir(SHOT_DIR, { recursive: true })
+  const probeMeta = await captureScreen({ outFile: join(SHOT_DIR, 'probe.png') })
+  let logicalW = 0
+  try {
+    const r = await run(POWERSHELL, ['-NoProfile', '-Command',
+      'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SystemInformation]::VirtualScreen.Width'],
+      { windowsHide: true })
+    logicalW = Number(String(r.stdout).trim()) || 0
+  } catch {}
+  const K = logicalW > 0 && probeMeta.width > 0 ? probeMeta.width / logicalW : 1
+
   const geo = {
     center: { x: Math.round(target.x + target.w / 2), y: Math.round(target.y + target.h / 2) },
-    confirm: { x: Math.round(target.x + target.w * 0.885), y: Math.round(target.y + target.h * 0.78) },
-    duel: { x: Math.round(target.x + target.w * 0.885), y: Math.round(target.y + target.h * 0.775) },
-    cupMiddle: { x: Math.round(target.x + target.w / 2), y: Math.round(target.y + target.h * 0.648) },
+    confirm: { x: Math.round(target.x + target.w * 0.885), y: Math.round(target.y + target.h * 0.722) },
+    duel: { x: Math.round(target.x + target.w * 0.885), y: Math.round(target.y + target.h * 0.782) },
+    cupMiddle: { x: Math.round(target.x + target.w / 2), y: Math.round(target.y + target.h * 0.655) },
+    xuanba: { x: Math.round(target.x + target.w / 2), y: Math.round(target.y + target.h * 0.833) },
   }
 
   await mkdir(SHOT_DIR, { recursive: true })
@@ -141,7 +155,20 @@ export async function runAutoPlay() {
         return { ok: false, reason: action.stop, log, shot: meta?.path }
       }
       if (input && action.click) {
-        await input.click(action.click.x, action.click.y)
+        const px = Math.round(action.click.x * K)
+        const py = Math.round(action.click.y * K)
+        await input.move(px, py)
+        await new Promise((r) => setTimeout(r, 260)) // 先悬停：游戏要「看到鼠标在按钮上」才认点击
+        await input.click(px, py)
+        if (state.phase === PHASES.CUP) {
+          // 选完杯还要点「选吧」确认（光点杯子只是选中）
+          await new Promise((r) => setTimeout(r, 300))
+          const bx = Math.round(geo.xuanba.x * K)
+          const by = Math.round(geo.xuanba.y * K)
+          await input.move(bx, by)
+          await new Promise((r) => setTimeout(r, 260))
+          await input.click(bx, by)
+        }
         await new Promise((r) => setTimeout(r, 1200))
       } else {
         await new Promise((r) => setTimeout(r, 200))

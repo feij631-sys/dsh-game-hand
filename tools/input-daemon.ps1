@@ -1,4 +1,4 @@
-﻿# 常驻输入守护进程：启动一次，之后一直从 stdin 读命令。
+# 常驻输入守护进程：启动一次，之后一直从 stdin 读命令。
 #   move X Y        → 移动鼠标
 #   click X Y [r]   → 移到 (X,Y) 并点击（r=right 为右键）
 #   drag X1 Y1 X2 Y2 [r] → 拖拽
@@ -7,6 +7,8 @@
 #   quit            → 退出
 # 每条命令执行完回一行 ok/err:...，Node 端靠这一行判断完成。
 $ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class DshDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
+[DshDpi]::SetProcessDPIAware() | Out-Null
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -70,4 +72,3 @@ while ($true) {
     $out.Flush()
   }
 }
-

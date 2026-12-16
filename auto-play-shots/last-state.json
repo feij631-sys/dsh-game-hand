@@ -1,22 +1,94 @@
 {
-  "state": {
-    "phase": "unknown",
-    "turn": null,
-    "you": null,
-    "femme": null,
-    "raw": ""
-  },
   "log": [
     {
       "step": 1,
-      "phase": "unknown",
-      "turn": null,
-      "you": null,
-      "femme": null,
+      "phase": "cup",
+      "turn": 2,
+      "you": 15,
+      "femme": 9,
       "action": {
-        "stop": "UNKNOWN_PHASE",
-        "why": "认不出界面，停下来留证据"
-      }
+        "click": {
+          "x": 864,
+          "y": 757
+        },
+        "why": "点中间那杯"
+      },
+      "ocrError": null
+    },
+    {
+      "step": 2,
+      "phase": "cup",
+      "turn": 2,
+      "you": 4,
+      "femme": 9,
+      "action": {
+        "click": {
+          "x": 864,
+          "y": 757
+        },
+        "why": "点中间那杯"
+      },
+      "ocrError": null
+    },
+    {
+      "step": 3,
+      "phase": "cup",
+      "turn": 2,
+      "you": 7,
+      "femme": 7,
+      "action": {
+        "click": {
+          "x": 864,
+          "y": 757
+        },
+        "why": "点中间那杯"
+      },
+      "ocrError": null
+    },
+    {
+      "step": 4,
+      "phase": "cup",
+      "turn": 2,
+      "you": 4,
+      "femme": 9,
+      "action": {
+        "click": {
+          "x": 864,
+          "y": 757
+        },
+        "why": "点中间那杯"
+      },
+      "ocrError": null
+    },
+    {
+      "step": 5,
+      "phase": "cup",
+      "turn": 2,
+      "you": 15,
+      "femme": 9,
+      "action": {
+        "click": {
+          "x": 864,
+          "y": 757
+        },
+        "why": "点中间那杯"
+      },
+      "ocrError": null
+    },
+    {
+      "step": 6,
+      "phase": "cup",
+      "turn": 2,
+      "you": 15,
+      "femme": 9,
+      "action": {
+        "click": {
+          "x": 864,
+          "y": 757
+        },
+        "why": "点中间那杯"
+      },
+      "ocrError": null
     }
   ]
 }

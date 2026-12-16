@@ -33,7 +33,7 @@ def _ocr(img, psm="6", whitelist="0123456789"):
     if whitelist:
         cmd += ["-c", f"tessedit_char_whitelist={whitelist}"]
     out = subprocess.run(cmd, capture_output=True, text=True)
-    return out.stdout.strip()
+    return (out.stdout or "").strip()
 
 
 def _ocr_cn(img, psm="6"):
@@ -45,7 +45,7 @@ def _ocr_cn(img, psm="6"):
     cmd = [TESS, TMP2, "stdout", "-l", "chi_sim+eng", "--psm", psm,
            "--tessdata-dir", TESSDATA]
     out = subprocess.run(cmd, capture_output=True, text=True)
-    return out.stdout.strip()
+    return (out.stdout or "").strip()
 
 
 def read_phase_text(path):
@@ -68,9 +68,9 @@ def read_phase_text(path):
 
 TPL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
 TPL_BOXES = {
-    "turn": (640, 405, 820, 460),      # 「就是它了」按钮
-    "card": (640, 405, 820, 460),      # 「对决」按钮
-    "cup": (300, 440, 530, 500),       # 「选吧」按钮
+    "turn": (650, 370, 820, 420),      # 「就是它了」按钮（全屏 2160x1440 缩到 820x550 后的位置）
+    "card": (640, 405, 820, 460),      # 「对决」按钮（模板还缺，等牌局面真机图）
+    "cup": (260, 435, 560, 475),       # 「选吧」按钮
 }
 
 
@@ -177,5 +177,3 @@ if __name__ == "__main__":
         print(json.dumps({"ok": False, "error": "usage: ocr.py <shot.png>"}, ensure_ascii=False))
         sys.exit(2)
     print(json.dumps(read(sys.argv[1]), ensure_ascii=False))
-
-
